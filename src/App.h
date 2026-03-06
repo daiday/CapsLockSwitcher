@@ -16,15 +16,15 @@ private:
     HICON mhTrayIconOff;
 
     static LRESULT CALLBACK WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-    LRESULT handleMessage(UINT msg, WPARAM wParam, LPARAM lParam);
+    LRESULT handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) const;
 
-    [[nodiscard]] bool registerWindowClass() const;
+    bool registerWindowClass() const;
     bool createMainWindow();
     bool loadIcons();
 
-    void onTrayIconCallback(WPARAM wParam, LPARAM lParam);
-    void onTrayMenu(UINT menuItemId);
+    void onTrayIconCallback(WPARAM wParam, LPARAM lParam) const;
+    void onTrayMenu(UINT menuItemId) const;
 
-    void updateTrayTooltip();
-    void updateTrayIcon();
+    void updateTrayTooltip() const;
+    void updateTrayIcon() const;
 };

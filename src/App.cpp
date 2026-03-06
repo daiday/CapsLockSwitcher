@@ -7,49 +7,51 @@
 #include "RegistryHelper.h"
 
 App::App() :
-    mhInstance(GetModuleHandleW(nullptr)), mhWnd(nullptr), mhAppIcon(nullptr), mhTrayIcon(nullptr),
+    mhInstance(::GetModuleHandleW(nullptr)), mhWnd(nullptr), mhAppIcon(nullptr), mhTrayIcon(nullptr),
     mhTrayIconOff(nullptr) {}
 
 App::~App() {
     TrayIcon::Destroy();
     KeyboardHook::Uninstall();
 
-    if (mhAppIcon)
-        DestroyIcon(mhAppIcon);
-    if (mhTrayIcon)
-        DestroyIcon(mhTrayIcon);
-    if (mhTrayIconOff)
-        DestroyIcon(mhTrayIconOff);
+    if (mhAppIcon) {
+        ::DestroyIcon(mhAppIcon);
+    }
+    if (mhTrayIcon) {
+        ::DestroyIcon(mhTrayIcon);
+    }
+    if (mhTrayIconOff) {
+        ::DestroyIcon(mhTrayIconOff);
+    }
 }
 
 bool App::loadIcons() {
     // Load app icon for window class
-    int iconSize = GetSystemMetrics(SM_CXICON);
-    if (iconSize < 32)
-        iconSize = 32;
+    int iconSize = std::max(32, ::GetSystemMetrics(SM_CXICON));
 
     mhAppIcon = static_cast<HICON>(
-        LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON, iconSize, iconSize, LR_DEFAULTCOLOR));
+        ::LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON, iconSize, iconSize, LR_DEFAULTCOLOR));
 
-    if (!mhAppIcon)
-        mhAppIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    if (!mhAppIcon) {
+        mhAppIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
+    }
 
     // Load tray icons
-    int trayIconSize = GetSystemMetrics(SM_CXSMICON);
-    if (trayIconSize < 16)
-        trayIconSize = 16;
+    int trayIconSize = std::max(16, ::GetSystemMetrics(SM_CXSMICON));
 
-    mhTrayIcon = static_cast<HICON>(LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_TRAYICON), IMAGE_ICON, trayIconSize,
-                                               trayIconSize, LR_DEFAULTCOLOR));
+    mhTrayIcon = static_cast<HICON>(::LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_TRAYICON), IMAGE_ICON, trayIconSize,
+                                                 trayIconSize, LR_DEFAULTCOLOR));
 
-    mhTrayIconOff = static_cast<HICON>(LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_TRAYICON_OFF), IMAGE_ICON,
-                                                  trayIconSize, trayIconSize, LR_DEFAULTCOLOR));
+    mhTrayIconOff = static_cast<HICON>(::LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_TRAYICON_OFF), IMAGE_ICON,
+                                                    trayIconSize, trayIconSize, LR_DEFAULTCOLOR));
 
     // Fallbacks
-    if (!mhTrayIcon)
+    if (!mhTrayIcon) {
         mhTrayIcon = mhAppIcon;
-    if (!mhTrayIconOff)
+    }
+    if (!mhTrayIconOff) {
         mhTrayIconOff = mhAppIcon;
+    }
 
     return mhAppIcon != nullptr && mhTrayIcon != nullptr && mhTrayIconOff != nullptr;
 }
@@ -69,23 +71,24 @@ bool App::registerWindowClass() const {
     wc.lpszClassName = APP_NAME;
     wc.hIconSm = mhAppIcon;
 
-    return RegisterClassExW(&wc) != 0;
+    return ::RegisterClassExW(&wc) != 0;
 }
 
 bool App::createMainWindow() {
-    mhWnd = CreateWindowExW(0, APP_NAME, APP_NAME, 0, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-                            HWND_MESSAGE, nullptr, mhInstance, this);
+    mhWnd = ::CreateWindowExW(0, APP_NAME, APP_NAME, 0, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                              HWND_MESSAGE, nullptr, mhInstance, this);
     return mhWnd != nullptr;
 }
 
-void App::updateTrayIcon() {
-    if (KeyboardHook::IsEnabled())
+void App::updateTrayIcon() const {
+    if (KeyboardHook::IsEnabled()) {
         TrayIcon::UpdateIcon(mhTrayIcon);
-    else
+    } else {
         TrayIcon::UpdateIcon(mhTrayIconOff);
+    }
 }
 
-void App::updateTrayTooltip() {
+void App::updateTrayTooltip() const {
     std::wstring tooltip = APP_NAME;
     if (KeyboardHook::IsEnabled()) {
         tooltip += L" - Enabled";
@@ -95,23 +98,23 @@ void App::updateTrayTooltip() {
     TrayIcon::UpdateTooltip(tooltip);
 }
 
-void App::onTrayIconCallback(WPARAM wParam, LPARAM lParam) {
+void App::onTrayIconCallback(WPARAM wParam, LPARAM lParam) const {
     if (LOWORD(lParam) == WM_RBUTTONUP) {
         TrayIcon::ShowMenu(mhWnd, [this](UINT menuItemId) { onTrayMenu(menuItemId); });
     } else if (LOWORD(lParam) == WM_LBUTTONDBLCLK) {
         // Double click to toggle
-        onTrayMenu(IDM_ENABLE);
+        this->onTrayMenu(IDM_ENABLE);
     }
 }
 
-void App::onTrayMenu(UINT menuItemId) {
+void App::onTrayMenu(UINT menuItemId) const {
     switch (menuItemId) {
         case IDM_ENABLE: {
             bool newState = !KeyboardHook::IsEnabled();
             KeyboardHook::SetEnabled(newState);
             RegistryHelper::SetValue(L"Enabled", newState ? 1 : 0);
-            updateTrayIcon();
-            updateTrayTooltip();
+            this->updateTrayIcon();
+            this->updateTrayTooltip();
             break;
         }
         case IDM_AUTOSTART: {
@@ -120,14 +123,19 @@ void App::onTrayMenu(UINT menuItemId) {
             RegistryHelper::SetAutoStart(newState);
             break;
         }
-        case IDM_METHOD_DIRECT: {
-            LayoutSwitcher::SetSwitchMethod(SwitchMethod::Direct);
+        case IDM_METHOD_LANGCHANGE: {
+            LayoutSwitcher::SetSwitchMethod(SwitchMethod::LangChange);
             RegistryHelper::SetValue(L"SwitchMethod", 0);
             break;
         }
         case IDM_METHOD_WINSPACE: {
             LayoutSwitcher::SetSwitchMethod(SwitchMethod::WinSpace);
             RegistryHelper::SetValue(L"SwitchMethod", 1);
+            break;
+        }
+        case IDM_METHOD_CTRLSPACE: {
+            LayoutSwitcher::SetSwitchMethod(SwitchMethod::CtrlSpace);
+            RegistryHelper::SetValue(L"SwitchMethod", 2);
             break;
         }
         case IDM_ABOUT: {
@@ -140,33 +148,37 @@ void App::onTrayMenu(UINT menuItemId) {
             aboutText += L"  - Press Shift+CapsLock for standard CapsLock behavior\n";
             aboutText += L"  - Double-click tray icon to enable/disable\n";
             aboutText += L"  - Auto-start with Windows option\n\n";
+            aboutText +=
+                L"You may restart the app if you change the keyboard layouts(for Switch Method: LangChangeRequest)";
             aboutText += L"Created with assistance from GLM";
-            MessageBoxW(mhWnd, aboutText.c_str(), L"About CapsLock Switcher", MB_OK | MB_ICONINFORMATION);
+            ::MessageBoxW(mhWnd, aboutText.c_str(), L"About CapsLock Switcher", MB_OK | MB_ICONINFORMATION);
             break;
         }
         case IDM_EXIT:
-            PostMessageW(mhWnd, WM_QUIT, 0, 0);
+            ::PostMessageW(mhWnd, WM_QUIT, 0, 0);
             break;
-        default:;
+        default:
+            break;
     }
 }
 
-LRESULT App::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
+LRESULT App::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) const {
     switch (msg) {
         case WM_CREATE:
             return 0;
 
         case WM_TRAYICON:
-            onTrayIconCallback(wParam, lParam);
+            this->onTrayIconCallback(wParam, lParam);
             return 0;
 
         case WM_DESTROY:
-            PostQuitMessage(0);
+            ::PostQuitMessage(0);
             return 0;
-        default:;
+        default:
+            break;
     }
 
-    return DefWindowProcW(mhWnd, msg, wParam, lParam);
+    return ::DefWindowProcW(mhWnd, msg, wParam, lParam);
 }
 
 LRESULT CALLBACK App::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -175,25 +187,26 @@ LRESULT CALLBACK App::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPar
     if (msg == WM_CREATE) {
         const auto *pCreate = reinterpret_cast<CREATESTRUCTW *>(lParam);
         pApp = static_cast<App *>(pCreate->lpCreateParams);
-        SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pApp));
+        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pApp));
     } else {
-        pApp = reinterpret_cast<App *>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+        pApp = reinterpret_cast<App *>(::GetWindowLongPtrW(hWnd, GWLP_USERDATA));
     }
 
     if (pApp) {
         return pApp->handleMessage(msg, wParam, lParam);
     }
 
-    return DefWindowProcW(hWnd, msg, wParam, lParam);
+    return ::DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
 int App::Run() {
     // Check single instance
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, APP_MUTEX_NAME);
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (hMutex)
-            CloseHandle(hMutex);
-        MessageBoxW(nullptr, L"Program is already running", APP_NAME, MB_OK | MB_ICONINFORMATION);
+    HANDLE hMutex = ::CreateMutexW(nullptr, TRUE, APP_MUTEX_NAME);
+    if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (hMutex) {
+            ::CloseHandle(hMutex);
+        }
+        ::MessageBoxW(nullptr, L"Program is already running", APP_NAME, MB_OK | MB_ICONINFORMATION);
         return 0;
     }
 
@@ -204,48 +217,49 @@ int App::Run() {
 
     DWORD switchMethod = 0;
     RegistryHelper::GetValue(L"SwitchMethod", switchMethod);
-    LayoutSwitcher::SetSwitchMethod(switchMethod == 1 ? SwitchMethod::WinSpace : SwitchMethod::Direct);
+    LayoutSwitcher::SetSwitchMethod(switchMethod == 1 ? SwitchMethod::WinSpace : SwitchMethod::LangChange);
 
     // Initialize
-    if (!loadIcons()) {
-        MessageBoxW(nullptr, L"loadIcons failed", APP_NAME, MB_OK | MB_ICONERROR);
+    if (!this->loadIcons()) {
+        ::MessageBoxW(nullptr, L"loadIcons failed", APP_NAME, MB_OK | MB_ICONERROR);
         return 1;
     }
 
-    if (!registerWindowClass()) {
-        MessageBoxW(nullptr, L"registerWindowClass failed", APP_NAME, MB_OK | MB_ICONERROR);
+    if (!this->registerWindowClass()) {
+        ::MessageBoxW(nullptr, L"registerWindowClass failed", APP_NAME, MB_OK | MB_ICONERROR);
         return 1;
     }
 
-    if (!createMainWindow()) {
-        MessageBoxW(nullptr, L"createMainWindow failed", APP_NAME, MB_OK | MB_ICONERROR);
+    if (!this->createMainWindow()) {
+        ::MessageBoxW(nullptr, L"createMainWindow failed", APP_NAME, MB_OK | MB_ICONERROR);
         return 1;
     }
 
     // Create tray icon with initial icon based on enabled state
     HICON initialIcon = startEnabled ? mhTrayIcon : mhTrayIconOff;
     if (!TrayIcon::Create(mhWnd, initialIcon, APP_NAME)) {
-        MessageBoxW(nullptr, L"TrayIcon::Create failed", APP_NAME, MB_OK | MB_ICONERROR);
+        ::MessageBoxW(nullptr, L"TrayIcon::Create failed", APP_NAME, MB_OK | MB_ICONERROR);
         return 1;
     }
-    updateTrayTooltip();
+    this->updateTrayTooltip();
 
     // Install keyboard hook
     KeyboardHook::SetEnabled(startEnabled);
     if (!KeyboardHook::Install([]() { LayoutSwitcher::SwitchToNextLayout(); })) {
-        MessageBoxW(nullptr, L"KeyboardHook::Install failed", APP_NAME, MB_OK | MB_ICONERROR);
+        ::MessageBoxW(nullptr, L"KeyboardHook::Install failed", APP_NAME, MB_OK | MB_ICONERROR);
     }
 
     // Message loop
     MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    while (::GetMessageW(&msg, nullptr, 0, 0)) {
+        ::TranslateMessage(&msg);
+        ::DispatchMessageW(&msg);
     }
 
     // Cleanup
-    if (hMutex)
-        CloseHandle(hMutex);
+    if (hMutex) {
+        ::CloseHandle(hMutex);
+    }
 
     return static_cast<int>(msg.wParam);
 }

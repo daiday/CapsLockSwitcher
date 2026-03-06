@@ -11,14 +11,14 @@ bool KeyboardHook::Install(const Callback &onCapsLockUp) {
     }
 
     msOnCapsLockUp = onCapsLockUp;
-    msHook = SetWindowsHookExW(WH_KEYBOARD_LL, hookProc, GetModuleHandleW(nullptr), 0);
+    msHook = ::SetWindowsHookExW(WH_KEYBOARD_LL, hookProc, ::GetModuleHandleW(nullptr), 0);
 
     return msHook != nullptr;
 }
 
 void KeyboardHook::Uninstall() {
     if (msHook) {
-        UnhookWindowsHookEx(msHook);
+        ::UnhookWindowsHookEx(msHook);
         msHook = nullptr;
     }
     msOnCapsLockUp = nullptr;
@@ -38,7 +38,7 @@ LRESULT CALLBACK KeyboardHook::hookProc(int nCode, WPARAM wParam, LPARAM lParam)
         }
 
         // Check if Shift is pressed - if so, let CapsLock work normally
-        if ((GetKeyState(VK_SHIFT) & 0x8000) == 0) {
+        if (::GetKeyState(VK_SHIFT) & 0x8000) {
             break;
         }
 
@@ -60,5 +60,5 @@ LRESULT CALLBACK KeyboardHook::hookProc(int nCode, WPARAM wParam, LPARAM lParam)
     } while (false);
 
 
-    return CallNextHookEx(msHook, nCode, wParam, lParam);
+    return ::CallNextHookEx(msHook, nCode, wParam, lParam);
 }

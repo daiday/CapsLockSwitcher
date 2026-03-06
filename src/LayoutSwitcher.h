@@ -3,16 +3,11 @@
 
 #include <vector>
 
-enum class SwitchMethod {
-    Direct,
-    WinSpace
-};
+enum class SwitchMethod { LangChange, WinSpace, CtrlSpace };
 
 class LayoutSwitcher {
 public:
     static void SwitchToNextLayout();
-    static HKL GetCurrentLayout();
-    static int GetLayoutCount();
     static void SetSwitchMethod(SwitchMethod method);
     static SwitchMethod GetSwitchMethod();
 
@@ -22,6 +17,7 @@ private:
     static int msCurrentIndex;
     static SwitchMethod msSwitchMethod;
 
-    static void initialize();
     static void SendWinSpace();
+    static void SendCtrlSpace();
+    static void SendLangChange();
 };

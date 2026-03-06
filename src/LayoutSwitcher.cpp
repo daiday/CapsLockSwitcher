@@ -1,21 +1,7 @@
 #include "LayoutSwitcher.h"
 
-std::vector<HKL> LayoutSwitcher::msLayouts;
-bool LayoutSwitcher::msInitialized = false;
-int LayoutSwitcher::msCurrentIndex = 0;
-SwitchMethod LayoutSwitcher::msSwitchMethod = SwitchMethod::Direct;
 
-void LayoutSwitcher::initialize() {
-    if (msInitialized) return;
-
-    int count = GetKeyboardLayoutList(0, nullptr);
-    if (count > 0) {
-        msLayouts.resize(count);
-        GetKeyboardLayoutList(count, msLayouts.data());
-    }
-
-    msInitialized = true;
-}
+SwitchMethod LayoutSwitcher::msSwitchMethod = SwitchMethod::LangChange;
 
 void LayoutSwitcher::SendWinSpace() {
     INPUT inputs[4] = {};
@@ -38,48 +24,76 @@ void LayoutSwitcher::SendWinSpace() {
     inputs[3].ki.wVk = VK_LWIN;
     inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
 
-    SendInput(4, inputs, sizeof(INPUT));
+    ::SendInput(4, inputs, sizeof(INPUT));
 }
 
-void LayoutSwitcher::SwitchToNextLayout() {
-    if (msSwitchMethod == SwitchMethod::WinSpace) {
-        SendWinSpace();
-        return;
+void LayoutSwitcher::SendCtrlSpace() {
+    INPUT inputs[4] = {};
+
+    // Press LCtrl
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = VK_LCONTROL;
+
+    // Press Space
+    inputs[1].type = INPUT_KEYBOARD;
+    inputs[1].ki.wVk = VK_SPACE;
+
+    // Release Space
+    inputs[2].type = INPUT_KEYBOARD;
+    inputs[2].ki.wVk = VK_SPACE;
+    inputs[2].ki.dwFlags = KEYEVENTF_KEYUP;
+
+    // Release LCtrl
+    inputs[3].type = INPUT_KEYBOARD;
+    inputs[3].ki.wVk = VK_LCONTROL;
+    inputs[3].ki.dwFlags = KEYEVENTF_KEYUP;
+
+    ::SendInput(4, inputs, sizeof(INPUT));
+}
+
+void LayoutSwitcher::SendLangChange() {
+    static bool sInitialised = false;
+    static std::vector<HKL> sLayouts;
+    static size_t sCurrent = 0;
+    if (!sInitialised) {
+        int count = ::GetKeyboardLayoutList(0, nullptr);
+        if (count < 2) {
+            return;
+        }
+        sLayouts.resize(count);
+        ::GetKeyboardLayoutList(count, sLayouts.data());
+
+        auto hkl = ::GetKeyboardLayout(0);
+        for (int i = 0; i < count; ++i) {
+            if (sLayouts[i] == hkl) {
+                sCurrent = i;
+                break;
+            }
+        }
+
+        sInitialised = true;
     }
 
-    // Direct method
-    initialize();
-
-    if (msLayouts.size() < 2)
-        return;
-
-    HWND hWndForeground = GetForegroundWindow();
+    HWND hWndForeground = ::GetForegroundWindow();
     if (!hWndForeground)
         return;
 
-    msCurrentIndex = (msCurrentIndex + 1) % static_cast<int>(msLayouts.size());
+    sCurrent = (sCurrent + 1) % sLayouts.size();
 
-    PostMessageW(
-        hWndForeground,
-        WM_INPUTLANGCHANGEREQUEST,
-        0,
-        reinterpret_cast<LPARAM>(msLayouts[msCurrentIndex])
-    );
+    auto nextLayout = sLayouts[sCurrent];
+    ::PostMessageW(hWndForeground, WM_INPUTLANGCHANGEREQUEST, 0, reinterpret_cast<LPARAM>(nextLayout));
 }
 
-void LayoutSwitcher::SetSwitchMethod(SwitchMethod method) {
-    msSwitchMethod = method;
+void LayoutSwitcher::SwitchToNextLayout() {
+    if (msSwitchMethod == SwitchMethod::LangChange) {
+        SendLangChange();
+    } else if (msSwitchMethod == SwitchMethod::WinSpace) {
+        SendWinSpace();
+    } else if (msSwitchMethod == SwitchMethod::CtrlSpace) {
+        SendCtrlSpace();
+    }
 }
 
-SwitchMethod LayoutSwitcher::GetSwitchMethod() {
-    return msSwitchMethod;
-}
+void LayoutSwitcher::SetSwitchMethod(SwitchMethod method) { msSwitchMethod = method; }
 
-HKL LayoutSwitcher::GetCurrentLayout() {
-    return GetKeyboardLayout(0);
-}
-
-int LayoutSwitcher::GetLayoutCount() {
-    initialize();
-    return static_cast<int>(msLayouts.size());
-}
+SwitchMethod LayoutSwitcher::GetSwitchMethod() { return msSwitchMethod; }
