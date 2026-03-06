@@ -1,10 +1,10 @@
 #include "App.h"
+#include "Resource.h"
+#include "def.h"
+#include "TrayIcon.h"
 #include "KeyboardHook.h"
 #include "LayoutSwitcher.h"
 #include "RegistryHelper.h"
-#include "Resource.h"
-#include "TrayIcon.h"
-#include "Version.h"
 
 App::App() :
     mhInstance(GetModuleHandleW(nullptr)), mhWnd(nullptr), mhAppIcon(nullptr), mhTrayIcon(nullptr),
@@ -29,7 +29,7 @@ bool App::loadIcons() {
         iconSize = 32;
 
     mhAppIcon = static_cast<HICON>(
-            LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON, iconSize, iconSize, LR_DEFAULTCOLOR));
+        LoadImageW(mhInstance, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON, iconSize, iconSize, LR_DEFAULTCOLOR));
 
     if (!mhAppIcon)
         mhAppIcon = LoadIconW(nullptr, IDI_APPLICATION);

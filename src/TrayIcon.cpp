@@ -1,20 +1,19 @@
 #include "TrayIcon.h"
-#include "Resource.h"
 #include "KeyboardHook.h"
-#include "RegistryHelper.h"
 #include "LayoutSwitcher.h"
+#include "RegistryHelper.h"
+#include "Resource.h"
 
 NOTIFYICONDATAW TrayIcon::msNid = {};
 bool TrayIcon::msCreated = false;
 
-bool TrayIcon::Create(HWND hwnd, HICON hIcon, const std::wstring &tooltip)
-{
+bool TrayIcon::Create(HWND hWnd, HICON hIcon, const std::wstring &tooltip) {
     if (msCreated)
         return true;
 
     ZeroMemory(&msNid, sizeof(msNid));
     msNid.cbSize = sizeof(NOTIFYICONDATAW);
-    msNid.hWnd = hwnd;
+    msNid.hWnd = hWnd;
     msNid.uID = 1;
     msNid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     msNid.uCallbackMessage = WM_TRAYICON;
@@ -23,8 +22,7 @@ bool TrayIcon::Create(HWND hwnd, HICON hIcon, const std::wstring &tooltip)
 
     msCreated = Shell_NotifyIconW(NIM_ADD, &msNid) == TRUE;
 
-    if (msCreated)
-    {
+    if (msCreated) {
         msNid.uVersion = NOTIFYICON_VERSION_4;
         Shell_NotifyIconW(NIM_SETVERSION, &msNid);
     }
@@ -32,17 +30,14 @@ bool TrayIcon::Create(HWND hwnd, HICON hIcon, const std::wstring &tooltip)
     return msCreated;
 }
 
-void TrayIcon::Destroy()
-{
-    if (msCreated)
-    {
+void TrayIcon::Destroy() {
+    if (msCreated) {
         Shell_NotifyIconW(NIM_DELETE, &msNid);
         msCreated = false;
     }
 }
 
-void TrayIcon::UpdateTooltip(const std::wstring &tooltip)
-{
+void TrayIcon::UpdateTooltip(const std::wstring &tooltip) {
     if (!msCreated)
         return;
 
@@ -50,8 +45,7 @@ void TrayIcon::UpdateTooltip(const std::wstring &tooltip)
     Shell_NotifyIconW(NIM_MODIFY, &msNid);
 }
 
-void TrayIcon::UpdateIcon(HICON hIcon)
-{
+void TrayIcon::UpdateIcon(HICON hIcon) {
     if (!msCreated)
         return;
 
@@ -59,8 +53,7 @@ void TrayIcon::UpdateIcon(HICON hIcon)
     Shell_NotifyIconW(NIM_MODIFY, &msNid);
 }
 
-void TrayIcon::ShowMenu(HWND hwnd, MenuCallback callback)
-{
+void TrayIcon::ShowMenu(HWND hWnd, const MenuCallback &callback) {
     HMENU hMenu = CreatePopupMenu();
     if (!hMenu)
         return;
@@ -69,9 +62,7 @@ void TrayIcon::ShowMenu(HWND hwnd, MenuCallback callback)
     AppendMenuW(hMenu, MF_STRING, IDM_AUTOSTART, L"Start With System");
 
     // Create submenu for switch method
-    HMENU hMethodMenu = CreatePopupMenu();
-    if (hMethodMenu)
-    {
+    if (auto hMethodMenu = CreatePopupMenu()) {
         AppendMenuW(hMethodMenu, MF_STRING, IDM_METHOD_DIRECT, L"Direct Switch");
         AppendMenuW(hMethodMenu, MF_STRING, IDM_METHOD_WINSPACE, L"Win+Space");
         AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hMethodMenu), L"Switch Method");
@@ -87,30 +78,26 @@ void TrayIcon::ShowMenu(HWND hwnd, MenuCallback callback)
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING, IDM_EXIT, L"Exit");
 
-    if (KeyboardHook::IsEnabled())
-    {
+    if (KeyboardHook::IsEnabled()) {
         CheckMenuItem(hMenu, IDM_ENABLE, MF_BYCOMMAND | MF_CHECKED);
     }
 
-    if (RegistryHelper::IsAutoStart())
-    {
+    if (RegistryHelper::IsAutoStart()) {
         CheckMenuItem(hMenu, IDM_AUTOSTART, MF_BYCOMMAND | MF_CHECKED);
     }
 
     POINT cursor;
     GetCursorPos(&cursor);
 
-    SetForegroundWindow(hwnd);
-    PostMessageW(hwnd, WM_NULL, 0, 0);
+    SetForegroundWindow(hWnd);
+    PostMessageW(hWnd, WM_NULL, 0, 0);
 
-    UINT result = TrackPopupMenu(hMenu,
-                                 TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTALIGN | TPM_BOTTOMALIGN,
-                                 cursor.x, cursor.y, 0, hwnd, nullptr);
+    UINT result = TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTALIGN | TPM_BOTTOMALIGN, cursor.x,
+                                 cursor.y, 0, hWnd, nullptr);
 
     DestroyMenu(hMenu);
 
-    if (callback && result != 0)
-    {
+    if (callback && result != 0) {
         callback(result);
     }
 }

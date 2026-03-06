@@ -1,0 +1,3 @@
+#pragma once
+#define APP_NAME L"@APP_NAME@"
+#define APP_VERSION L"@VERSION_STRING@"

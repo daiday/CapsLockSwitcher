@@ -1,22 +1,21 @@
 #pragma once
-#include <string>
-#include <functional>
-#include <windows.h>
+#include "stdafx.h"
 
-class TrayIcon
-{
+#include <functional>
+#include <string>
+
+class TrayIcon {
 public:
+    TrayIcon() = delete;
     using MenuCallback = std::function<void(UINT menuItemId)>;
 
-    static bool Create(HWND hwnd, HICON hIcon, const std::wstring &tooltip);
+    static bool Create(HWND hWnd, HICON hIcon, const std::wstring &tooltip);
     static void Destroy();
     static void UpdateTooltip(const std::wstring &tooltip);
     static void UpdateIcon(HICON hIcon);
-    static void ShowMenu(HWND hwnd, MenuCallback callback);
+    static void ShowMenu(HWND hWnd, const MenuCallback &callback);
 
 private:
-    TrayIcon() = delete;
-
     static NOTIFYICONDATAW msNid;
     static bool msCreated;
 };

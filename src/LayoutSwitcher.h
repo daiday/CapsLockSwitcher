@@ -1,5 +1,6 @@
 #pragma once
-#include <windows.h>
+#include "stdafx.h"
+
 #include <vector>
 
 enum class SwitchMethod {

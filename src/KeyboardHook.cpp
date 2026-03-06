@@ -1,13 +1,14 @@
 #include "KeyboardHook.h"
-#include "LayoutSwitcher.h"
 
 HHOOK KeyboardHook::msHook = nullptr;
 KeyboardHook::Callback KeyboardHook::msOnCapsLockUp = nullptr;
-bool KeyboardHook::msEnabled = true;
+std::atomic<bool> KeyboardHook::msEnabled = true;
 bool KeyboardHook::msCapsLockKeyDownIntercepted = false;
 
 bool KeyboardHook::Install(const Callback &onCapsLockUp) {
-    if (msHook) return true;
+    if (msHook) {
+        return true;
+    }
 
     msOnCapsLockUp = onCapsLockUp;
     msHook = SetWindowsHookExW(WH_KEYBOARD_LL, hookProc, GetModuleHandleW(nullptr), 0);
@@ -24,33 +25,40 @@ void KeyboardHook::Uninstall() {
 }
 
 LRESULT CALLBACK KeyboardHook::hookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0 && msEnabled) {
+    do {
+        if (!msEnabled || nCode < 0) {
+            break;
+        }
+
         auto pKbdStruct = reinterpret_cast<PKBDLLHOOKSTRUCT>(lParam);
 
-        if (pKbdStruct->vkCode == VK_CAPITAL) {
-            // Check if Shift is pressed - if so, let CapsLock work normally
-            bool shiftPressed = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        // Check if CapsLock Key
+        if (pKbdStruct->vkCode != VK_CAPITAL) {
+            break;
+        }
 
-            if (shiftPressed) {
-                // Shift + CapsLock: let it pass through for normal CapsLock behavior
-                return CallNextHookEx(msHook, nCode, wParam, lParam);
-            }
+        // Check if Shift is pressed - if so, let CapsLock work normally
+        if ((GetKeyState(VK_SHIFT) & 0x8000) == 0) {
+            break;
+        }
 
-            // CapsLock alone: intercept and switch layout
-            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-                msCapsLockKeyDownIntercepted = true;
-                return 1;
-            } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-                if (msCapsLockKeyDownIntercepted) {
-                    msCapsLockKeyDownIntercepted = false;
-                    if (msOnCapsLockUp) {
-                        msOnCapsLockUp();
-                    }
-                    return 1;
+        // CapsLock alone: intercept and switch layout
+        if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
+            msCapsLockKeyDownIntercepted = true;
+            return 1;
+        }
+
+        if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
+            if (msCapsLockKeyDownIntercepted) {
+                msCapsLockKeyDownIntercepted = false;
+                if (msOnCapsLockUp) {
+                    msOnCapsLockUp();
                 }
+                return 1;
             }
         }
-    }
+    } while (false);
+
 
     return CallNextHookEx(msHook, nCode, wParam, lParam);
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include <windows.h>
+#include "stdafx.h"
 
 class App {
 public:
